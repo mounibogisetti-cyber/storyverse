@@ -1,0 +1,213 @@
+{
+  "entities": {
+    "UserAnchor": {
+      "title": "User Root Anchor",
+      "description": "Minimal non-PII ownership anchor for a StoryVerse user workspace.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "schemaVersion": { "type": "integer" },
+        "syncRevision": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "schemaVersion", "syncRevision", "createdAt", "updatedAt"]
+    },
+    "UserPrivateProfile": {
+      "title": "Private User Profile & Progress",
+      "description": "Owner-only PII, writing preferences, XP, streak, skills, daily missions, and word history.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 254 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "preferredGenre": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "dailyWordGoal": { "type": "integer" },
+        "xp": { "type": "integer" },
+        "streak": { "type": "integer" },
+        "lastActiveDate": { "type": "string", "maxLength": 32 },
+        "sidebarCollapsed": { "type": "boolean" },
+        "programStartDate": { "type": "string", "maxLength": 32 },
+        "activeStoryId": { "type": "string", "maxLength": 128 },
+        "skills": { "type": "object" },
+        "initialSkills": { "type": "object" },
+        "gameBests": { "type": "object" },
+        "wordHistory": { "type": "array" },
+        "missions": { "type": "array" },
+        "missionsDate": { "type": "string", "maxLength": 32 },
+        "unlockedAchievements": { "type": "array" },
+        "adaptiveScenarioHistory": { "type": "array" },
+        "syncRevision": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "preferredGenre",
+        "dailyWordGoal",
+        "xp",
+        "streak",
+        "lastActiveDate",
+        "sidebarCollapsed",
+        "skills",
+        "syncRevision",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StoryDocument": {
+      "title": "Private Story",
+      "description": "Individual interactive StoryVerse story with bounded chapters and continuity memory.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "storyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "genre": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["in_progress", "completed"] },
+        "totalWords": { "type": "integer" },
+        "updatedAtIso": { "type": "string", "maxLength": 64 },
+        "payload": { "type": "object" },
+        "syncRevision": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "storyId",
+        "title",
+        "genre",
+        "status",
+        "totalWords",
+        "updatedAtIso",
+        "payload",
+        "syncRevision",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudioDraftDocument": {
+      "title": "Private Writing Studio Draft",
+      "description": "Owner-only Writing Studio draft document with sanitized rich HTML and bounded history.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "draftId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "folder": { "type": "string", "maxLength": 80 },
+        "wordCount": { "type": "integer" },
+        "updatedAtIso": { "type": "string", "maxLength": 64 },
+        "payload": { "type": "object" },
+        "syncRevision": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "draftId",
+        "title",
+        "folder",
+        "wordCount",
+        "updatedAtIso",
+        "payload",
+        "syncRevision",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VocabDocument": {
+      "title": "Private Vocabulary Entry",
+      "description": "Owner-only saved, practiced, or mastered vocabulary word.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "wordId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "word": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "category": { "type": "string", "maxLength": 60 },
+        "saved": { "type": "boolean" },
+        "mastered": { "type": "boolean" },
+        "payload": { "type": "object" },
+        "syncRevision": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "wordId",
+        "word",
+        "category",
+        "saved",
+        "mastered",
+        "payload",
+        "syncRevision",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProgressRecordDocument": {
+      "title": "Private Progress Record",
+      "description": "Scalable subcollection for games, mentor reviews, comparisons, assessments, activities, and 30-day program progress.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recordId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recordType": {
+          "type": "string",
+          "enum": [
+            "game_attempt",
+            "mentor_session",
+            "comparison",
+            "program_day",
+            "weekly_assessment",
+            "monthly_assessment",
+            "evolution_comparison",
+            "activity",
+            "custom_scenario"
+          ]
+        },
+        "updatedAtIso": { "type": "string", "maxLength": 64 },
+        "payload": { "type": "object" },
+        "syncRevision": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "recordId",
+        "recordType",
+        "updatedAtIso",
+        "payload",
+        "syncRevision",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAnchor" },
+      "description": "Root ownership anchor for a verified StoryVerse user."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateProfile" },
+      "description": "Owner-only PII, preferences, XP, streak, skills, and summary state (docId == 'profile')."
+    },
+    "/users/{userId}/stories/{storyId}": {
+      "schema": { "$ref": "#/entities/StoryDocument" },
+      "description": "Private interactive stories owned by userId."
+    },
+    "/users/{userId}/drafts/{draftId}": {
+      "schema": { "$ref": "#/entities/StudioDraftDocument" },
+      "description": "Private Writing Studio drafts owned by userId."
+    },
+    "/users/{userId}/vocab/{wordId}": {
+      "schema": { "$ref": "#/entities/VocabDocument" },
+      "description": "Private Vocabulary Lab entries owned by userId."
+    },
+    "/users/{userId}/records/{recordId}": {
+      "schema": { "$ref": "#/entities/ProgressRecordDocument" },
+      "description": "Private scalable records for games, mentor reviews, assessments, comparisons, and 30-day progress."
+    }
+  }
+}

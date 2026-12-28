@@ -1,0 +1,6 @@
+{
+  "name": "StoryVerse",
+  "description": "An interactive AI storytelling and creative writing coach. Every day, a new story. Every story, a better you.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,386 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwnerPath(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalBoundedString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isBoundedInt(val, minVal, maxVal) {
+      return val is int && val >= minVal && val <= maxVal;
+    }
+
+    function hasParentWorkspace(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)) &&
+        get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+    }
+
+    function isValidBoundedList(val, maxItems) {
+      return val is list && val.size() <= maxItems;
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+    function isValidUserAnchor(data, userId) {
+      return data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidId(data.ownerId) &&
+        isBoundedInt(data.schemaVersion, 1, 10) &&
+        isBoundedInt(data.syncRevision, 0, 10000000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateProfile(data, userId) {
+      return data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidId(data.ownerId) &&
+        isOptionalBoundedString(data, 'email', 254) &&
+        isBoundedString(data.name, 1, 100) &&
+        isBoundedString(data.preferredGenre, 1, 80) &&
+        isBoundedInt(data.dailyWordGoal, 50, 10000) &&
+        isBoundedInt(data.xp, 0, 100000000) &&
+        isBoundedInt(data.streak, 0, 36500) &&
+        isBoundedString(data.lastActiveDate, 1, 32) &&
+        data.sidebarCollapsed is bool &&
+        isOptionalBoundedString(data, 'programStartDate', 32) &&
+        isOptionalBoundedString(data, 'activeStoryId', 128) &&
+        data.skills is map &&
+        data.skills.keys().size() <= 16 &&
+        (!('initialSkills' in data) || (data.initialSkills is map && data.initialSkills.keys().size() <= 16)) &&
+        (!('gameBests' in data) || (data.gameBests is map && data.gameBests.keys().size() <= 32)) &&
+        (!('wordHistory' in data) || isValidBoundedList(data.wordHistory, 31)) &&
+        (!('missions' in data) || isValidBoundedList(data.missions, 20)) &&
+        isOptionalBoundedString(data, 'missionsDate', 32) &&
+        (!('unlockedAchievements' in data) || isValidBoundedList(data.unlockedAchievements, 64)) &&
+        (!('adaptiveScenarioHistory' in data) || (isValidBoundedList(data.adaptiveScenarioHistory, 16) && (data.adaptiveScenarioHistory.size() == 0 || data.adaptiveScenarioHistory[0] is string))) &&
+        isBoundedInt(data.syncRevision, 0, 10000000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStory(data, userId, storyId) {
+      return data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidId(data.ownerId) &&
+        data.storyId == storyId &&
+        isValidId(data.storyId) &&
+        isBoundedString(data.title, 1, 200) &&
+        isBoundedString(data.genre, 1, 80) &&
+        (data.status == 'in_progress' || data.status == 'completed') &&
+        isBoundedInt(data.totalWords, 0, 1000000) &&
+        isBoundedString(data.updatedAtIso, 1, 64) &&
+        data.payload is map &&
+        data.payload.keys().size() <= 32 &&
+        isBoundedInt(data.syncRevision, 0, 10000000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDraft(data, userId, draftId) {
+      return data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidId(data.ownerId) &&
+        data.draftId == draftId &&
+        isValidId(data.draftId) &&
+        isBoundedString(data.title, 1, 200) &&
+        isBoundedString(data.folder, 1, 80) &&
+        isBoundedInt(data.wordCount, 0, 1000000) &&
+        isBoundedString(data.updatedAtIso, 1, 64) &&
+        data.payload is map &&
+        data.payload.keys().size() <= 24 &&
+        isBoundedInt(data.syncRevision, 0, 10000000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVocab(data, userId, wordId) {
+      return data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidId(data.ownerId) &&
+        data.wordId == wordId &&
+        isValidId(data.wordId) &&
+        isBoundedString(data.word, 1, 100) &&
+        isBoundedString(data.category, 1, 60) &&
+        data.saved is bool &&
+        data.mastered is bool &&
+        data.payload is map &&
+        data.payload.keys().size() <= 24 &&
+        isBoundedInt(data.syncRevision, 0, 10000000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRecordType(t) {
+      return t in [
+        'game_attempt',
+        'mentor_session',
+        'comparison',
+        'program_day',
+        'weekly_assessment',
+        'monthly_assessment',
+        'evolution_comparison',
+        'activity',
+        'custom_scenario'
+      ];
+    }
+
+    function isValidRecord(data, userId, recordId) {
+      return data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidId(data.ownerId) &&
+        data.recordId == recordId &&
+        isValidId(data.recordId) &&
+        isValidRecordType(data.recordType) &&
+        isBoundedString(data.updatedAtIso, 1, 64) &&
+        data.payload is map &&
+        data.payload.keys().size() <= 32 &&
+        isBoundedInt(data.syncRevision, 0, 10000000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- User Workspace Root Anchor (Non-PII) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+      allow list: if false;
+      allow create: if isOwnerPath(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll(['ownerId', 'schemaVersion', 'syncRevision', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'schemaVersion', 'syncRevision', 'createdAt', 'updatedAt']) &&
+        isValidUserAnchor(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwnerPath(userId) &&
+        isValidId(userId) &&
+        isValidUserAnchor(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['schemaVersion', 'syncRevision', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+
+      // --- PII & Private Profile Split Collection ---
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && docId == 'profile' && isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+        allow list: if false;
+        allow create: if isOwnerPath(userId) &&
+          isValidId(userId) &&
+          isValidId(docId) &&
+          docId == 'profile' &&
+          incoming().keys().hasAll([
+            'ownerId', 'name', 'preferredGenre', 'dailyWordGoal', 'xp', 'streak',
+            'lastActiveDate', 'sidebarCollapsed', 'skills', 'syncRevision', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'ownerId', 'email', 'name', 'preferredGenre', 'dailyWordGoal', 'xp', 'streak',
+            'lastActiveDate', 'sidebarCollapsed', 'programStartDate', 'activeStoryId',
+            'skills', 'initialSkills', 'gameBests', 'wordHistory', 'missions',
+            'missionsDate', 'unlockedAchievements', 'adaptiveScenarioHistory',
+            'syncRevision', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidPrivateProfile(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasParentWorkspace(userId);
+        allow update: if isOwnerPath(userId) &&
+          isValidId(userId) &&
+          isValidId(docId) &&
+          docId == 'profile' &&
+          isValidPrivateProfile(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'email', 'name', 'preferredGenre', 'dailyWordGoal', 'xp', 'streak',
+            'lastActiveDate', 'sidebarCollapsed', 'programStartDate', 'activeStoryId',
+            'skills', 'initialSkills', 'gameBests', 'wordHistory', 'missions',
+            'missionsDate', 'unlockedAchievements', 'adaptiveScenarioHistory',
+            'syncRevision', 'updatedAt'
+          ]) &&
+          hasParentWorkspace(userId);
+        allow delete: if isValidId(userId) && isValidId(docId) && docId == 'profile' && isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      // --- Private Stories Subcollection ---
+      match /stories/{storyId} {
+        allow get: if isValidId(userId) && isValidId(storyId) && isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwnerPath(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwnerPath(userId) &&
+          isValidId(userId) &&
+          isValidId(storyId) &&
+          incoming().keys().hasAll([
+            'ownerId', 'storyId', 'title', 'genre', 'status', 'totalWords',
+            'updatedAtIso', 'payload', 'syncRevision', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'ownerId', 'storyId', 'title', 'genre', 'status', 'totalWords',
+            'updatedAtIso', 'payload', 'syncRevision', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidStory(incoming(), userId, storyId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasParentWorkspace(userId);
+        allow update: if isOwnerPath(userId) &&
+          isValidId(userId) &&
+          isValidId(storyId) &&
+          isValidStory(incoming(), userId, storyId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().storyId == existing().storyId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            // Active story update
+            (existing().status == 'in_progress' &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'title', 'genre', 'status', 'totalWords', 'updatedAtIso', 'payload', 'syncRevision', 'updatedAt'
+              ])) ||
+            // Completed story stays locked in completed state (no status regression)
+            (existing().status == 'completed' &&
+              incoming().status == 'completed' &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'syncRevision', 'updatedAtIso', 'payload', 'updatedAt'
+              ]))
+          ) &&
+          hasParentWorkspace(userId);
+        allow delete: if isValidId(userId) && isValidId(storyId) && isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      // --- Private Writing Studio Drafts Subcollection ---
+      match /drafts/{draftId} {
+        allow get: if isValidId(userId) && isValidId(draftId) && isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwnerPath(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwnerPath(userId) &&
+          isValidId(userId) &&
+          isValidId(draftId) &&
+          incoming().keys().hasAll([
+            'ownerId', 'draftId', 'title', 'folder', 'wordCount',
+            'updatedAtIso', 'payload', 'syncRevision', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'ownerId', 'draftId', 'title', 'folder', 'wordCount',
+            'updatedAtIso', 'payload', 'syncRevision', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidDraft(incoming(), userId, draftId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasParentWorkspace(userId);
+        allow update: if isOwnerPath(userId) &&
+          isValidId(userId) &&
+          isValidId(draftId) &&
+          isValidDraft(incoming(), userId, draftId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().draftId == existing().draftId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'folder', 'wordCount', 'updatedAtIso', 'payload', 'syncRevision', 'updatedAt'
+          ]) &&
+          hasParentWorkspace(userId);
+        allow delete: if isValidId(userId) && isValidId(draftId) && isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      // --- Private Vocabulary Lab Subcollection ---
+      match /vocab/{wordId} {
+        allow get: if isValidId(userId) && isValidId(wordId) && isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwnerPath(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwnerPath(userId) &&
+          isValidId(userId) &&
+          isValidId(wordId) &&
+          incoming().keys().hasAll([
+            'ownerId', 'wordId', 'word', 'category', 'saved', 'mastered',
+            'payload', 'syncRevision', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'ownerId', 'wordId', 'word', 'category', 'saved', 'mastered',
+            'payload', 'syncRevision', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidVocab(incoming(), userId, wordId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasParentWorkspace(userId);
+        allow update: if isOwnerPath(userId) &&
+          isValidId(userId) &&
+          isValidId(wordId) &&
+          isValidVocab(incoming(), userId, wordId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().wordId == existing().wordId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'word', 'category', 'saved', 'mastered', 'payload', 'syncRevision', 'updatedAt'
+          ]) &&
+          hasParentWorkspace(userId);
+        allow delete: if isValidId(userId) && isValidId(wordId) && isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      // --- Private Scalable Progress Records Subcollection ---
+      match /records/{recordId} {
+        allow get: if isValidId(userId) && isValidId(recordId) && isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwnerPath(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwnerPath(userId) &&
+          isValidId(userId) &&
+          isValidId(recordId) &&
+          incoming().keys().hasAll([
+            'ownerId', 'recordId', 'recordType', 'updatedAtIso',
+            'payload', 'syncRevision', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'ownerId', 'recordId', 'recordType', 'updatedAtIso',
+            'payload', 'syncRevision', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidRecord(incoming(), userId, recordId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasParentWorkspace(userId);
+        allow update: if isOwnerPath(userId) &&
+          isValidId(userId) &&
+          isValidId(recordId) &&
+          isValidRecord(incoming(), userId, recordId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().recordId == existing().recordId &&
+          incoming().recordType == existing().recordType &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'updatedAtIso', 'payload', 'syncRevision', 'updatedAt'
+          ]) &&
+          hasParentWorkspace(userId);
+        allow delete: if isValidId(userId) && isValidId(recordId) && isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}
